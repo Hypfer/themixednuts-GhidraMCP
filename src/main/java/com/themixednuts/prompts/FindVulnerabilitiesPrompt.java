@@ -3,6 +3,7 @@ package com.themixednuts.prompts;
 import com.themixednuts.annotation.GhidraMcpPrompt;
 import ghidra.app.decompiler.DecompInterface;
 import ghidra.app.decompiler.DecompileResults;
+import com.themixednuts.utils.DecompilerHelper;
 import ghidra.framework.plugintool.PluginTool;
 import ghidra.program.model.listing.Function;
 import ghidra.program.model.listing.FunctionIterator;
@@ -159,8 +160,7 @@ public class FindVulnerabilitiesPrompt extends BaseMcpPrompt {
 
             // Decompile suspicious functions
             if (!suspiciousFunctions.isEmpty()) {
-              decompiler = new DecompInterface();
-              decompiler.openProgram(program);
+              decompiler = DecompilerHelper.create(tool, program);
 
               promptText.append("## Functions Using Dangerous Calls\n\n");
 

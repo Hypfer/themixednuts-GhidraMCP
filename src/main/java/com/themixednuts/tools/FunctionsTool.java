@@ -16,8 +16,8 @@ import com.themixednuts.utils.jsonschema.JsonSchema;
 import com.themixednuts.utils.jsonschema.draft7.SchemaBuilder;
 import ghidra.app.cmd.function.CreateFunctionCmd;
 import ghidra.app.decompiler.DecompInterface;
-import ghidra.app.decompiler.DecompileOptions;
 import ghidra.app.decompiler.DecompileResults;
+import com.themixednuts.utils.DecompilerHelper;
 import ghidra.app.services.DataTypeQueryService;
 import ghidra.app.util.parser.FunctionSignatureParser;
 import ghidra.framework.plugintool.PluginTool;
@@ -530,10 +530,10 @@ public class FunctionsTool extends BaseMcpTool {
                 case ACTION_CREATE -> handleCreate(program, args, annotation);
                 case ACTION_UPDATE_PROTOTYPE ->
                     handleUpdatePrototype(program, tool, args, annotation);
-                case ACTION_LIST_VARIABLES -> handleListVariables(program, args, annotation);
+                case ACTION_LIST_VARIABLES -> handleListVariables(program, args, annotation, tool);
                 case ACTION_RENAME_VARIABLE, ACTION_UPDATE_VARIABLE ->
                     handleUpdateVariable(
-                        program, args, annotation, action.toLowerCase(Locale.ROOT));
+                        program, args, annotation, action.toLowerCase(Locale.ROOT), tool);
                 default -> {
                   // Common cross-tool guesses (disassemble/decompile/delete/etc.) — return a
                   // redirect rather than the bare valid-actions list so the next call lands.
@@ -1088,7 +1088,7 @@ public class FunctionsTool extends BaseMcpTool {
   }
 
   private Mono<? extends Object> handleListVariables(
-      Program program, Map<String, Object> args, GhidraMcpTool annotation) {
+      Program program, Map<String, Object> args, GhidraMcpTool annotation, PluginTool tool) {
     String toolOperation = annotation.mcpName() + ".list_variables";
 
     FunctionIdentifiers identifiers;
@@ -1106,12 +1106,16 @@ public class FunctionsTool extends BaseMcpTool {
         "functions.list_variables",
         monitor -> {
           Function function = resolveFunctionByIdentifiers(program, identifiers, toolOperation);
-          return listFunctionVariables(function, program, args, monitor);
+          return listFunctionVariables(function, program, args, monitor, tool);
         });
   }
 
   private Mono<? extends Object> handleUpdateVariable(
-      Program program, Map<String, Object> args, GhidraMcpTool annotation, String actionName) {
+      Program program,
+      Map<String, Object> args,
+      GhidraMcpTool annotation,
+      String actionName,
+      PluginTool tool) {
     String toolOperation = annotation.mcpName() + "." + actionName;
 
     FunctionIdentifiers identifiers;
@@ -1152,7 +1156,7 @@ public class FunctionsTool extends BaseMcpTool {
             monitor -> {
               Function function = resolveFunctionByIdentifiers(program, identifiers, toolOperation);
               LocalSymbolMap localSymbolMap =
-                  getDecompilerLocalSymbolMap(program, function, monitor, "update variable");
+                  getDecompilerLocalSymbolMap(program, function, monitor, "update variable", tool);
 
               HighSymbol targetSymbol =
                   findVariableSymbol(
@@ -1257,12 +1261,16 @@ public class FunctionsTool extends BaseMcpTool {
       Function function, HighSymbol symbol, String newName, DataType newDataType) {}
 
   private PaginatedResult<FunctionVariableInfo> listFunctionVariables(
-      Function function, Program program, Map<String, Object> args, TaskMonitor monitor) {
+      Function function,
+      Program program,
+      Map<String, Object> args,
+      TaskMonitor monitor,
+      PluginTool tool) {
     Optional<String> cursorOpt = getOptionalStringArgument(args, ARG_CURSOR);
     int pageSize = getPageSizeArgument(args, DEFAULT_PAGE_LIMIT, MAX_PAGE_LIMIT);
     boolean verbose = getOptionalBooleanArgument(args, ARG_VERBOSE).orElse(false);
     LocalSymbolMap localSymbolMap =
-        getDecompilerLocalSymbolMap(program, function, monitor, "list variables");
+        getDecompilerLocalSymbolMap(program, function, monitor, "list variables", tool);
 
     java.util.Set<String> representedVariableKeys = new java.util.LinkedHashSet<>();
     List<VariableListEntry> variableEntries = new ArrayList<>();
@@ -1404,11 +1412,13 @@ public class FunctionsTool extends BaseMcpTool {
       FunctionVariableInfo info, int sortGroup, int sortIndex, String storage, long sortId) {}
 
   private LocalSymbolMap getDecompilerLocalSymbolMap(
-      Program program, Function function, TaskMonitor monitor, String operationLabel) {
-    DecompInterface decompInterface = new DecompInterface();
+      Program program,
+      Function function,
+      TaskMonitor monitor,
+      String operationLabel,
+      PluginTool tool) {
+    DecompInterface decompInterface = DecompilerHelper.create(tool, program);
     try {
-      decompInterface.setOptions(new DecompileOptions());
-      decompInterface.openProgram(program);
       DecompileResults results =
           decompInterface.decompileFunction(
               function, decompInterface.getOptions().getDefaultTimeout(), monitor);

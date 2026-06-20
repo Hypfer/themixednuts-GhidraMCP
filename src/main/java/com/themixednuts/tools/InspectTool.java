@@ -9,6 +9,7 @@ import com.themixednuts.models.ReferenceInfo;
 import com.themixednuts.ui.NavigateToAddressEffect;
 import com.themixednuts.ui.ToolOutcome;
 import com.themixednuts.utils.CursorDataResult;
+import com.themixednuts.utils.DecompilerHelper;
 import com.themixednuts.utils.GhidraAddressParser;
 import com.themixednuts.utils.GhidraMcpErrorUtils;
 import com.themixednuts.utils.OpaqueCursorCodec;
@@ -364,7 +365,7 @@ public class InspectTool extends BaseMcpTool {
               }
 
               return switch (action.toLowerCase()) {
-                case ACTION_DECOMPILE -> executeDecompile(program, args, annotation);
+                case ACTION_DECOMPILE -> executeDecompile(program, args, annotation, tool);
                 case ACTION_LISTING -> executeListing(program, args, annotation);
                 // Aliases for the common shorthand names — references / xrefs / xrefs_to(from).
                 case ACTION_REFERENCES_TO, "references", "xrefs", "xrefs_to" ->
@@ -399,7 +400,7 @@ public class InspectTool extends BaseMcpTool {
   // =================== Decompile Action ===================
 
   private Mono<? extends Object> executeDecompile(
-      Program program, Map<String, Object> args, GhidraMcpTool annotation) {
+      Program program, Map<String, Object> args, GhidraMcpTool annotation, PluginTool tool) {
     boolean includePcode = getOptionalBooleanArgument(args, ARG_INCLUDE_PCODE).orElse(false);
     boolean includeAst = getOptionalBooleanArgument(args, ARG_INCLUDE_AST).orElse(false);
     int timeout = getOptionalIntArgument(args, ARG_TIMEOUT).orElse(30);
@@ -414,7 +415,7 @@ public class InspectTool extends BaseMcpTool {
     // If only address is given (no name, no symbol_id), try address-mode decompile
     if (symbolId.isEmpty() && nameOpt.isEmpty() && addressOpt.isPresent()) {
       return decompileAtAddress(
-          program, addressOpt.get(), includePcode, includeAst, timeout, annotation);
+          program, addressOpt.get(), includePcode, includeAst, timeout, annotation, tool);
     }
 
     // Otherwise resolve as function
@@ -424,7 +425,14 @@ public class InspectTool extends BaseMcpTool {
           Function targetFunction = resolveFunctionForDecompilation(program, args);
           DecompilationResult result =
               performDecompilation(
-                  program, targetFunction, includePcode, includeAst, timeout, annotation, monitor);
+                  program,
+                  targetFunction,
+                  includePcode,
+                  includeAst,
+                  timeout,
+                  annotation,
+                  monitor,
+                  tool);
           return ToolOutcome.of(
               result, NavigateToAddressEffect.decompiler(program, targetFunction.getEntryPoint()));
         });
@@ -485,7 +493,8 @@ public class InspectTool extends BaseMcpTool {
       boolean includePcode,
       boolean includeAst,
       int timeout,
-      GhidraMcpTool annotation) {
+      GhidraMcpTool annotation,
+      PluginTool tool) {
     return parseAddress(program, addressStr, "inspect.decompile")
         .flatMap(
             addressResult ->
@@ -521,7 +530,8 @@ public class InspectTool extends BaseMcpTool {
                               includeAst,
                               timeout,
                               annotation,
-                              monitor);
+                              monitor,
+                              tool);
                       return ToolOutcome.of(
                           result,
                           NavigateToAddressEffect.decompiler(program, function.getEntryPoint()));
@@ -571,11 +581,11 @@ public class InspectTool extends BaseMcpTool {
       boolean includeAst,
       int timeout,
       GhidraMcpTool annotation,
-      TaskMonitor monitor)
+      TaskMonitor monitor,
+      PluginTool tool)
       throws GhidraMcpException {
-    DecompInterface decomp = new DecompInterface();
+    DecompInterface decomp = DecompilerHelper.create(tool, program);
     try {
-      decomp.openProgram(program);
 
       DecompileResults decompResult = decomp.decompileFunction(function, timeout, monitor);
       if (decompResult == null || !decompResult.decompileCompleted()) {

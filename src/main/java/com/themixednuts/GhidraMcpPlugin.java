@@ -50,12 +50,18 @@ import javax.swing.Timer;
 public class GhidraMcpPlugin extends Plugin implements ApplicationLevelOnlyPlugin {
 
   public static final String OPTIONS_CATEGORY = "GhidraMCP HTTP Server";
+  public static final String DECOMPILER_MAX_PAYLOAD_OPTION =
+      "Decompiler Max Payload (MBytes)";
+  public static final int DEFAULT_DECOMPILER_MAX_PAYLOAD = 5;
 
   private static final String PORT_OPTION = "Server Port";
   private static final String PORT_DESCRIPTION = "Port number for the embedded HTTP MCP server.";
   private static final String TIMEOUT_OPTION = "Request Timeout (seconds)";
   private static final String TIMEOUT_DESCRIPTION =
       "Maximum time in seconds for a single MCP request. Increase for large binaries.";
+  private static final String DECOMPILER_MAX_PAYLOAD_DESCRIPTION =
+      "Maximum payload size in megabytes for decompiler results. Increase for large functions "
+          + "that produce extensive decompiled output. Default is 5 (same as Ghidra default).";
   private static final int DEFAULT_TIMEOUT_SECONDS = 600;
   private static final int DEFAULT_PORT = 8080;
   private static final int RESTART_DEBOUNCE_MS = 1000;
@@ -103,6 +109,15 @@ public class GhidraMcpPlugin extends Plugin implements ApplicationLevelOnlyPlugi
         DEFAULT_TIMEOUT_SECONDS,
         new HelpLocation("GhidraMCP", "RequestTimeoutOption"),
         TIMEOUT_DESCRIPTION,
+        (java.util.function.Supplier<java.beans.PropertyEditor>) null);
+
+    // Register decompiler max payload option
+    options.registerOption(
+        DECOMPILER_MAX_PAYLOAD_OPTION,
+        OptionType.INT_TYPE,
+        DEFAULT_DECOMPILER_MAX_PAYLOAD,
+        new HelpLocation("GhidraMCP", "DecompilerMaxPayloadOption"),
+        DECOMPILER_MAX_PAYLOAD_DESCRIPTION,
         (java.util.function.Supplier<java.beans.PropertyEditor>) null);
 
     // Register tool enable/disable options

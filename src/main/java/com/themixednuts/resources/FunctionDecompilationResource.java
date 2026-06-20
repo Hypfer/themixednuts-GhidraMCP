@@ -4,6 +4,7 @@ import com.themixednuts.annotation.GhidraMcpResource;
 import com.themixednuts.utils.GhidraAddressParser;
 import ghidra.app.decompiler.DecompInterface;
 import ghidra.app.decompiler.DecompileResults;
+import com.themixednuts.utils.DecompilerHelper;
 import ghidra.framework.plugintool.PluginTool;
 import ghidra.program.model.address.Address;
 import ghidra.program.model.listing.Function;
@@ -57,8 +58,7 @@ public class FunctionDecompilationResource extends BaseMcpResource {
             }
 
             // Initialize decompiler
-            decompiler = new DecompInterface();
-            decompiler.openProgram(program);
+            decompiler = DecompilerHelper.create(tool, program);
 
             // Decompile the function
             DecompileResults results =
